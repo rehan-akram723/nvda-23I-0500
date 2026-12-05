@@ -10,6 +10,5 @@ all_stocks_5yr.csv
 mlruns/
 *.db
 *.sqlite*
-dvc_store/
 .dvc/cache/
 .dvc/tmp/

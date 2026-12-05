@@ -18,7 +18,6 @@ services:
       MODEL_DIR: ${MODEL_DIR:-/artifacts/models}
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-sqlite:////artifacts/mlflow.db}
     volumes:
-      - ./data/nvda.csv:/data/nvda.csv:ro
       - nvda_evidence:/evidence
       - nvda_artifacts:/artifacts
     healthcheck:

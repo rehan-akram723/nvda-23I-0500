@@ -32,6 +32,9 @@ jobs:
       - name: Pull DVC-tracked dataset
         run: dvc pull
 
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
       - name: Run automated test suite
         run: pytest -v
 
