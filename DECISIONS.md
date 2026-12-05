@@ -28,3 +28,9 @@ This document records key environment, dependency, and design decisions made dur
 ## 5. Repository Naming & Git Hygiene (Preflight)
 - **Decision:** Exclude `.venv/`, `.env` (and `.env.*` except `.env.example` / `env.example.txt`), Python/pytest caches, `mlruns/`, `.dvc/tmp/`, `.dvc/cache/`, and secrets via `.gitignore`.
 - **Note:** The current Git remote is `MLOPs_project.git`; before final submission, ensure the repository is hosted/renamed as `nvda-<ROLL_NO>` with instructor read access as required by `project_statement.md`.
+
+## 6. ML Design, Feature Causality & Quality Gate (Phase 2)
+- **Features (`MIN_LOOKBACK = 20`):** 15 strictly causal backward-looking indicators (`ret_{1,3,5,10,20}d`, `intraday_ret`, `hl_range`, `close_pos`, `vol_{5,20}d`, `ma_ratio_5_20`, `price_to_sma20`, `log_vol_ratio_20`, `up_frac_{20,60}`) computed exclusively from observations `<= t`. Final unlabeled bar is excluded from supervised training, and `trained_through` reflects `bars[max_t + 1]["date"]`.
+- **Model Selection & Tracking:** Evaluated regularized `LogisticRegression` (`C=0.1`, `StandardScaler`) and shallow `RandomForestClassifier` (`max_depth=4`, `min_samples_leaf=20`) on a strict chronological 80/20 split using Brier score, raw accuracy, balanced accuracy, and skill vs the 60-session causal baseline, logged to MLflow (`sqlite:///artifacts/mlflow.db`).
+- **Frozen Quality Gate:** A candidate promotes only if `val_brier <= 0.265`, `val_brier <= baseline_brier + 0.015`, and (when an incumbent exists) `val_brier <= incumbent_val_brier` (comparing out-of-sample metrics to prevent in-sample leakage). On `data/nvda.csv`, `nvda-v1-logreg` (`val_brier=0.24569` < `baseline=0.24989`, `acc=56.05%`) promoted while `nvda-v2-rf` (`val_brier=0.24953`) was rejected and did not replace the active model.
+

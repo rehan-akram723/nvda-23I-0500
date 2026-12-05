@@ -1,0 +1,28 @@
+{
+  "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+  "mlflow_run_id": "93617c7ba96742f7806cf9a9f01af5ae",
+  "model_family": "rf",
+  "model_path": "artifacts/models/nvda-v2-rf/model.joblib",
+  "model_sha256": "7c6498172d90b55d41f29c7739181508ec99824d67453a3976277f8b801345fe",
+  "model_version": "nvda-v2-rf",
+  "params": {
+    "max_depth": 4,
+    "min_samples_leaf": 20,
+    "model_family": "rf",
+    "n_estimators": 120,
+    "random_state": 42
+  },
+  "saved_at_utc": "2026-12-05T05:44:47Z",
+  "trained_through": "2018-02-07",
+  "validation_metrics": {
+    "balanced_accuracy": 0.4838602770597203,
+    "baseline_brier_score": 0.24989471326164878,
+    "brier_score": 0.2495287613284022,
+    "brier_skill": 0.0014644244708906795,
+    "coverage": 1.0,
+    "instructor_skill_points": 0.002928848941781359,
+    "n_samples": 248,
+    "raw_accuracy": 0.532258064516129
+  }
+}
