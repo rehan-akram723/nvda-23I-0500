@@ -1,0 +1,17 @@
+{
+  "snapshots": [
+    {
+      "version": "v1",
+      "description": "Initial NVDA training snapshot through 2017-12-29",
+      "dataset_path": "data/nvda.csv",
+      "source_csv": "all_stocks_5yr.csv",
+      "row_count": 1233,
+      "date_min": "2013-02-08",
+      "date_max": "2017-12-29",
+      "file_sha256": "2551f6e59e01ffc5e42d5e3eb0e47ec405fc824c00f378c5b78db0a4e81f53ed",
+      "data_sha256": "f24338a5e18b1f0b5f66a13da6126a5b3c45c274d30a5ccac982a31db3f8af01",
+      "dvc_md5": "38256f53edbbc97dfe02fcecea934573",
+      "dvc_remote": "localstore"
+    }
+  ]
+}
