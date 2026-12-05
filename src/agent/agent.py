@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -55,6 +56,19 @@ def _parse_rfc3339(ts: str | None) -> datetime | None:
         return datetime.fromisoformat(ts.replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def normalize_market_api_url(url: str) -> str:
+    """Normalize and validate an HTTP(S) market API base URL (without trailing /v1)."""
+    cleaned = (url or "").strip().rstrip("/")
+    if not cleaned.startswith(("http://", "https://")):
+        raise ValueError("API base URL must start with http:// or https://")
+    host_part = cleaned.split("://", 1)[1].strip()
+    if not host_part:
+        raise ValueError("API base URL must include a host")
+    if cleaned.endswith("/v1"):
+        cleaned = cleaned[:-3].rstrip("/")
+    return cleaned
 
 
 class AgentService:
@@ -123,6 +137,70 @@ class AgentService:
 
     def _current_model_version(self) -> str | None:
         return self._model_meta.get("model_version") if self._model_meta else None
+
+    def get_connection_config(self) -> dict[str, Any]:
+        """Return sanitized runtime connection settings without exposing secrets."""
+        with self._lock:
+            return {
+                "roll_no": self.settings.roll_no,
+                "data_mode": self.settings.data_mode,
+                "market_api_url": self.settings.market_api_url,
+                "session_id": self.settings.session_id,
+                "poll_seconds": self.settings.poll_seconds,
+                "token_configured": bool(self.settings.market_api_token),
+            }
+
+    def reconfigure_market_api(
+        self,
+        *,
+        market_api_url: str,
+        market_api_token: str | None = None,
+        session_id: str | None = None,
+        poll_seconds: int | None = None,
+        auto_start: bool = True,
+    ) -> dict[str, Any]:
+        """Switch MARKET_API_URL (and optional session/token/poll) at runtime and restart poller."""
+        normalized_url = normalize_market_api_url(market_api_url)
+        if poll_seconds is not None and poll_seconds <= 0:
+            raise ValueError("poll_seconds must be positive")
+
+        # Stop existing poller outside self._lock to avoid deadlock
+        self._stop_event.set()
+        if self._poller_thread is not None and self._poller_thread.is_alive():
+            self._poller_thread.join(timeout=3.0)
+        if self.client is not None:
+            self.client.close()
+
+        with self._lock:
+            new_token = (
+                market_api_token.strip()
+                if market_api_token is not None and market_api_token.strip()
+                else self.settings.market_api_token
+            )
+            new_session = (
+                session_id.strip()
+                if session_id is not None and session_id.strip()
+                else self.settings.session_id
+            )
+            new_poll = poll_seconds if poll_seconds is not None else self.settings.poll_seconds
+
+            self.settings = replace(
+                self.settings,
+                data_mode="replay",
+                market_api_url=normalized_url,
+                market_api_token=new_token,
+                session_id=new_session,
+                poll_seconds=new_poll,
+            )
+            self.client = MarketAPIClient(
+                base_url=self.settings.market_api_url,
+                token=self.settings.market_api_token,
+            )
+            self._finished_settled = False
+
+        if auto_start:
+            self.start_background_poller()
+        return self.get_connection_config()
 
     def record_event(
         self,

@@ -616,3 +616,43 @@ def test_earlier_replay_date_auto_realigns_trained_through_cutoff(tmp_path: Path
     assert latest is not None
     assert latest["trained_through"] <= bars[-2]["date"]
     client.close()
+
+
+def test_ui_popup_and_runtime_market_api_reconfiguration(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    cfg = _test_settings(tmp_path, mode="offline", model_dir=model_dir)
+    app = create_app(settings=cfg, auto_start_poller=False)
+
+    with TestClient(app) as tc:
+        r_ui = tc.get("/")
+        assert r_ui.status_code == 200
+        assert "api-url-modal" in r_ui.text
+        assert "/config/market-api" in r_ui.text
+
+        r_bad = tc.post("/config/market-api", json={"market_api_url": "ftp://bad.example.com"})
+        assert r_bad.status_code == 422
+
+        r_ok = tc.post(
+            "/config/market-api",
+            json={
+                "market_api_url": "http://127.0.0.1:9000/v1/",
+                "market_api_token": "tok-123",
+                "session_id": "live-01",
+                "poll_seconds": 5,
+            },
+        )
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["market_api_url"] == "http://127.0.0.1:9000"
+        assert body["data_mode"] == "replay"
+        assert body["session_id"] == "live-01"
+        assert body["token_configured"] is True
+        assert "tok-123" not in r_ok.text
+        assert app.state.agent.client is not None
+        assert app.state.agent.client.base_url == "http://127.0.0.1:9000"
+
+        r_get = tc.get("/config/market-api")
+        assert r_get.status_code == 200
+        assert r_get.json()["market_api_url"] == "http://127.0.0.1:9000"
+        assert "tok-123" not in r_get.text
