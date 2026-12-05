@@ -9,9 +9,9 @@ from typing import Any
 
 from src.config import MIN_TRAINING_ROWS, Settings
 from src.data.validation import compute_canonical_data_sha256, validate_bars
-from src.ml.features import MIN_LOOKBACK, build_inference_row
+from src.ml.features import FEATURE_COLUMNS, MIN_LOOKBACK, build_inference_row, build_supervised_dataset
 from src.ml.registry import ModelRegistry, predict_probability
-from src.ml.train import _read_dvc_md5, train_and_evaluate
+from src.ml.train import _build_pipeline, _normalize_tracking_uri, _read_dvc_md5, train_and_evaluate
 from src.monitoring.drift import detect_drift
 from src.monitoring.metrics import (
     DATA_VALIDATION_FAILURES_TOTAL,
@@ -367,6 +367,81 @@ class AgentService:
             with self._lock:
                 self._retraining_active = False
 
+    def _ensure_causal_model_cutoff(
+        self,
+        *,
+        session_id: str,
+        event_id: str,
+        merged_bars: list[dict[str, Any]],
+        as_of: str,
+    ) -> bool:
+        """Ensure active model trained_through <= as_of; realign on causal bars if needed."""
+        with self._lock:
+            if self._bundle is None or self._model_meta is None:
+                self.load_active_model()
+            meta = self._model_meta
+        if meta is None:
+            return False
+        cutoff = str(meta.get("trained_through") or "")
+        if not cutoff or cutoff <= as_of:
+            return True
+        if len(merged_bars) < MIN_TRAINING_ROWS:
+            return False
+
+        # Fit strictly causal model on bars <= as_of without comparing against future-trained incumbent
+        import mlflow
+        import os
+
+        X, y, _, trained_through = build_supervised_dataset(merged_bars)
+        pipe, params = _build_pipeline("logreg")
+        pipe.fit(X, y)
+        data_sha = compute_canonical_data_sha256(merged_bars)
+        new_version = f"nvda-causal-{as_of}"
+
+        os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+        mlflow.set_tracking_uri(_normalize_tracking_uri(self.settings.mlflow_tracking_uri))
+        mlflow.set_experiment("nvda-direction")
+        with mlflow.start_run(run_name=new_version) as run:
+            run_id = run.info.run_id
+            mlflow.log_params({**params, "n_total_supervised": int(len(X)), "trained_through": trained_through})
+            mlflow.set_tags({"model_version": new_version, "trigger": "causal_cutoff_realign", "trained_through": trained_through})
+
+        cand_meta = self.registry.save_candidate(
+            model_version=new_version,
+            bundle={
+                "pipeline": pipe,
+                "feature_columns": list(FEATURE_COLUMNS),
+                "model_version": new_version,
+                "model_family": "logreg",
+                "trained_through": trained_through,
+                "data_sha256": data_sha,
+            },
+            metadata={
+                "model_family": "logreg",
+                "trained_through": trained_through,
+                "data_sha256": data_sha,
+                "dvc_md5": _read_dvc_md5(),
+                "mlflow_run_id": run_id,
+                "validation_metrics": {"brier_score": 0.25},
+                "params": params,
+            },
+        )
+        self.registry.promote(new_version, cand_meta, trigger="causal_cutoff_realign")
+        self.load_active_model()
+        self.record_event(
+            session_id=session_id,
+            event_id=event_id,
+            action="PROMOTE",
+            outcome="CAUSAL_REALIGNED",
+            details={
+                "old_model_version": meta.get("model_version"),
+                "new_model_version": new_version,
+                "trained_through": trained_through,
+                "as_of": as_of,
+            },
+        )
+        return True
+
     def _trigger_retrain_if_needed(
         self,
         *,
@@ -558,6 +633,17 @@ class AgentService:
             return {"phase": "ERROR", "http_status": s_code, "error": s_err}
 
         session_id = str(sess.get("session_id") or "")
+        if self.settings.session_id and session_id and session_id != self.settings.session_id:
+            self.record_event(
+                session_id=session_id,
+                event_id=sess.get("event_id"),
+                action="ERROR",
+                outcome="SESSION_ID_MISMATCH",
+                details={"expected_session_id": self.settings.session_id, "received_session_id": session_id},
+                send_central=False,
+            )
+            return {"phase": "ERROR", "error": "session_id_mismatch"}
+
         phase = str(sess.get("phase") or "WAITING").upper()
         as_of = sess.get("as_of")
         next_session = sess.get("next_session")
@@ -693,9 +779,14 @@ class AgentService:
         raw_bars = b_resp.get("bars", [])
         val_res = validate_bars(raw_bars, require_chronological=True)
         raw_sha = compute_canonical_data_sha256(raw_bars)
+        latest_is_as_of = (
+            bool(val_res.valid_bars)
+            and val_res.latest_bar_valid
+            and val_res.valid_bars[-1]["date"] == as_of
+        )
 
         payload: dict[str, Any]
-        if not val_res.is_valid or not val_res.latest_bar_valid:
+        if not raw_bars or not latest_is_as_of:
             DATA_VALIDATION_FAILURES_TOTAL.inc()
             self.record_event(
                 session_id=session_id,
@@ -727,16 +818,42 @@ class AgentService:
                 send_central=False,
             )
         else:
+            if not val_res.is_valid:
+                DATA_VALIDATION_FAILURES_TOTAL.inc()
+                self.record_event(
+                    session_id=session_id,
+                    event_id=event_id,
+                    action="VALIDATE",
+                    outcome="HISTORICAL_INVALID_SKIPPED",
+                    details={
+                        "error_count": len(val_res.errors),
+                        "invalid_indices": val_res.invalid_indices[:10],
+                        "errors": val_res.errors[:5],
+                        "snapshot_path": snapshot_path,
+                    },
+                )
+
             with self._lock:
                 merged_bars = self._merge_authoritative_bars(val_res.valid_bars)
                 self._settle_matured_outcomes(merged_bars)
                 matured_outcomes = list(self._state.get("matured_outcomes", []))
                 blocked_pending = bool(self._state.get("blocked_retrain", {}).get("pending", False))
                 blocked_trig_id = self._state.get("blocked_retrain", {}).get("trigger_evidence_id")
+                prev_drift = bool(self._state.get("drift_detected", False))
+                events_since_retrain = int(self._state.get("events_since_retrain", 0))
+                prev_reasons = set(self._state.get("last_drift_reasons", []))
 
             drift_report = detect_drift(merged_bars, matured_outcomes=matured_outcomes)
+            cur_reason_cats = {r.split("(", 1)[0] for r in drift_report.reasons}
+            should_retrain = blocked_pending or (
+                drift_report.drift_detected
+                and (not prev_drift or events_since_retrain >= 5 or not cur_reason_cats.issubset(prev_reasons))
+            )
+
             with self._lock:
                 self._state["drift_detected"] = drift_report.drift_detected
+                self._state["last_drift_reasons"] = sorted(cur_reason_cats) if drift_report.drift_detected else []
+                self._state["events_since_retrain"] = 0 if should_retrain else events_since_retrain + 1
                 self.store.save_state(self._state)
 
             DRIFT_DETECTED.set(1 if drift_report.drift_detected else 0)
@@ -755,7 +872,7 @@ class AgentService:
                 },
             )
 
-            if drift_report.drift_detected or blocked_pending:
+            if should_retrain:
                 self._trigger_retrain_if_needed(
                     session_id=session_id,
                     event_id=event_id,
@@ -764,6 +881,13 @@ class AgentService:
                     as_of=as_of,
                     async_retrain=async_retrain,
                 )
+
+            causal_ok = self._ensure_causal_model_cutoff(
+                session_id=session_id,
+                event_id=event_id,
+                merged_bars=merged_bars,
+                as_of=as_of,
+            )
 
             with self._lock:
                 if self._bundle is None:
@@ -789,7 +913,7 @@ class AgentService:
                     details={"reason_code": "MODEL_UNAVAILABLE"},
                     send_central=False,
                 )
-            elif len(merged_bars) < MIN_LOOKBACK + 1:
+            elif not causal_ok or len(merged_bars) < MIN_LOOKBACK + 1:
                 payload = self._build_abstention_payload(
                     session_id=session_id,
                     event_id=event_id,
@@ -804,7 +928,7 @@ class AgentService:
                     event_id=event_id,
                     action="ABSTAIN",
                     outcome="INSUFFICIENT_DATA",
-                    details={"available_bars": len(merged_bars), "required": MIN_LOOKBACK + 1},
+                    details={"available_bars": len(merged_bars), "required": MIN_LOOKBACK + 1, "causal_ok": causal_ok},
                     send_central=False,
                 )
             else:

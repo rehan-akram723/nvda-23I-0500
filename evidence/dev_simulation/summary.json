@@ -1,7 +1,7 @@
 {
   "session_id": "sim-replay-01",
   "accepted_predictions": 4,
-  "accepted_central_evidence": 16,
+  "accepted_central_evidence": 12,
   "pending_evidence": 0,
   "final_status": {
     "roll_no": "23I-0500",

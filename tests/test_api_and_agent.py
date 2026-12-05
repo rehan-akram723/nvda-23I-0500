@@ -412,7 +412,7 @@ def test_autonomous_retrain_promotes_and_hot_reloads(tmp_path: Path) -> None:
     active = reg.get_active_metadata()
     assert active is not None
     active["validation_metrics"]["brier_score"] = 0.264
-    active["trained_through"] = "2024-08-01"
+    active["trained_through"] = "2018-02-06"
     (model_dir / "active_model.json").write_text(json.dumps(active), encoding="utf-8")
 
     server = MockInstructorServer()
@@ -454,7 +454,7 @@ def test_autonomous_retrain_rejects_and_keeps_incumbent(tmp_path: Path) -> None:
     active = reg.get_active_metadata()
     assert active is not None
     active["validation_metrics"]["brier_score"] = 0.05
-    active["trained_through"] = "2099-01-01"
+    active["trained_through"] = "2018-02-06"
     (model_dir / "active_model.json").write_text(json.dumps(active), encoding="utf-8")
 
     server = MockInstructorServer()
@@ -526,3 +526,92 @@ def test_restart_persistence_preserves_receipt_and_prevents_duplicate(tmp_path: 
     assert res2["skipped"] == "already_accepted"
     assert server.prediction_posts == 1
     client2.close()
+
+
+def test_unrepaired_historical_bad_bar_does_not_brick_next_clean_event(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    cfg = _test_settings(tmp_path, mode="replay", model_dir=model_dir)
+    bars = _make_bars(80, seed=81)
+
+    server = MockInstructorServer()
+    client = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent = AgentService(settings=cfg, client=client)
+    agent.load_active_model()
+
+    # Event 1: latest bar as_of has close=None -> must abstain INVALID_DATA
+    bad_bar = dict(bars[75], close=None)
+    server.session.update(
+        {
+            "phase": "OPEN",
+            "as_of": bars[75]["date"],
+            "next_session": bars[76]["date"],
+            "event_id": "evt-bad-1",
+            "deadline_utc": "2099-01-01T00:00:00Z",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-bad-1",
+        "as_of": bars[75]["date"],
+        "bars": bars[:75] + [bad_bar],
+    }
+    res1 = agent.process_poll_cycle(async_retrain=False)
+    assert res1["status"] == "ABSTAINED"
+    assert agent.get_latest_prediction()["reason_code"] == "INVALID_DATA"
+
+    # Event 2: server did NOT repair bars[75], but bars[76] (as_of) is clean -> must PREDICT cleanly!
+    server.session.update(
+        {
+            "as_of": bars[76]["date"],
+            "next_session": bars[77]["date"],
+            "event_id": "evt-clean-2",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-clean-2",
+        "as_of": bars[76]["date"],
+        "bars": bars[:75] + [bad_bar, bars[76]],
+    }
+    res2 = agent.process_poll_cycle(async_retrain=False)
+    assert res2["status"] == "PREDICTED"
+    assert res2["accepted"] is True
+    client.close()
+
+
+def test_earlier_replay_date_auto_realigns_trained_through_cutoff(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    # Committed model has trained_through == 2018-02-07
+    cfg = _test_settings(tmp_path, mode="replay", model_dir=model_dir)
+    bars = _make_bars(150, start_date=date(2016, 1, 4), seed=91)
+    assert bars[-2]["date"] < "2018-02-07"
+
+    server = MockInstructorServer()
+    client = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent = AgentService(settings=cfg, client=client)
+    agent.load_active_model()
+
+    server.session.update(
+        {
+            "phase": "OPEN",
+            "as_of": bars[-2]["date"],
+            "next_session": bars[-1]["date"],
+            "event_id": "evt-causal-1",
+            "deadline_utc": "2099-01-01T00:00:00Z",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-causal-1",
+        "as_of": bars[-2]["date"],
+        "bars": bars[:-1],
+    }
+    res = agent.process_poll_cycle(async_retrain=False)
+    assert res["status"] == "PREDICTED"
+    assert res["accepted"] is True
+    latest = agent.get_latest_prediction()
+    assert latest is not None
+    assert latest["trained_through"] <= bars[-2]["date"]
+    client.close()

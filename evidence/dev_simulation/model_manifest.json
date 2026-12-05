@@ -1,9 +1,9 @@
 {
   "data_sha256": "cafcbe016245c6c75556b0cf709deca843532693a8b089b843eebfddde916622",
   "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
-  "mlflow_run_id": "b7889a14788a45a1b4b4a328a0d9c571",
+  "mlflow_run_id": "d0614235727c4c56a6502e7ff9a45f3e",
   "model_family": "logreg",
-  "model_path": "C:/Users/rehan/AppData/Local/Temp/tmpxar5uvg8/models/nvda-retrain-2017-11-20-1/model.joblib",
+  "model_path": "C:/Users/rehan/AppData/Local/Temp/tmp7ummaai7/models/nvda-retrain-2017-11-20-1/model.joblib",
   "model_sha256": "f1ad395bc8b6f281a7622a3adb3a349b7da6222fe2abfb578a8e4a6f7d6bebc4",
   "model_version": "nvda-retrain-2017-11-20-1",
   "params": {
@@ -13,8 +13,8 @@
     "random_state": 42
   },
   "previous_model_version": "nvda-sim-v1",
-  "promoted_at_utc": "2026-12-05T06:58:51Z",
-  "saved_at_utc": "2026-12-05T06:58:51Z",
+  "promoted_at_utc": "2026-12-05T07:11:40Z",
+  "saved_at_utc": "2026-12-05T07:11:40Z",
   "trained_through": "2017-11-20",
   "trigger": "drift:sim-evt-01-drift_check-0001",
   "validation_metrics": {

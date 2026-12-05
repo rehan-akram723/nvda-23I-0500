@@ -160,7 +160,7 @@ def run_simulation(output_dir: str | Path) -> dict:
         cur_active = reg.get_active_metadata()
         assert cur_active is not None
         cur_active["validation_metrics"]["brier_score"] = 0.05
-        cur_active["trained_through"] = "2099-01-01"
+        cur_active["trained_through"] = all_bars[-2]["date"]
         (model_dir / "active_model.json").write_text(json.dumps(cur_active), encoding="utf-8")
         agent.load_active_model()
 
