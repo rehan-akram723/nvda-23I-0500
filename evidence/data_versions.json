@@ -12,6 +12,19 @@
       "data_sha256": "f24338a5e18b1f0b5f66a13da6126a5b3c45c274d30a5ccac982a31db3f8af01",
       "dvc_md5": "38256f53edbbc97dfe02fcecea934573",
       "dvc_remote": "localstore"
+    },
+    {
+      "version": "v2",
+      "description": "Full NVDA training snapshot through 2018-02-07",
+      "dataset_path": "data/nvda.csv",
+      "source_csv": "all_stocks_5yr.csv",
+      "row_count": 1259,
+      "date_min": "2013-02-08",
+      "date_max": "2018-02-07",
+      "file_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+      "data_sha256": "6037638e0fd9636d2809a520d76f0d87f249b85ff44acbd8",
+      "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
+      "dvc_remote": "localstore"
     }
   ]
 }

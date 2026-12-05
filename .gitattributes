@@ -1,0 +1,2 @@
+dvc_store/** -text
+data/*.csv -text
