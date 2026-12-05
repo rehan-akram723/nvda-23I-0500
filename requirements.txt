@@ -1,0 +1,16 @@
+# Python 3.11.9 reproducible dependencies (verified with `pip check`)
+pandas==3.1.2
+numpy==2.4.6
+scikit-learn==1.9.1
+scipy==1.17.1
+joblib==1.6.0
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+mlflow==3.18.0
+dvc==3.67.1
+pytest==9.2.0
+httpx==0.29.0
+prometheus-client==0.26.0
+python-dotenv==1.2.4
+requests==2.34.2
+PyYAML==6.0.4

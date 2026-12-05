@@ -1,0 +1,43 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets & local environment overrides (keep .env.example and env.example.txt)
+.env
+.env.*
+!.env.example
+!env.example.txt
+*.pem
+*.key
+*secret*
+*credentials*
+
+# Local MLflow & DVC runtime caches (keep .dvc/config and *.dvc)
+mlruns/
+mlartifacts/
+.dvc/tmp/
+.dvc/cache/
+*.sqlite
+*.sqlite3
+*.db
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Large raw multi-ticker source file (keep extracted data/nvda.csv tracked via DVC)
+all_stocks_5yr.csv
