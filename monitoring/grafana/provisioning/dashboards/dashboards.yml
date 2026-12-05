@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: nvda-dashboards
+    orgId: 1
+    folder: NVDA MLOps
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards

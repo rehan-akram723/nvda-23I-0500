@@ -1,0 +1,15 @@
+.venv/
+venv/
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+all_stocks_5yr.csv
+mlruns/
+*.db
+*.sqlite*
+dvc_store/
+.dvc/cache/
+.dvc/tmp/

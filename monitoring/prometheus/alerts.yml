@@ -1,0 +1,42 @@
+groups:
+  - name: nvda-mlops-alerts
+    rules:
+      - alert: NVDADriftDetected
+        expr: nvda_drift_detected == 1
+        for: 10s
+        labels:
+          severity: warning
+          service: nvda-app
+        annotations:
+          summary: "NVDA statistical drift or prediction bias detected"
+          description: "nvda_drift_detected is 1; autonomous retraining workflow triggered."
+
+      - alert: NVDADataValidationFailures
+        expr: increase(nvda_data_validation_failures_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          service: nvda-app
+        annotations:
+          summary: "NVDA data validation failures detected"
+          description: "One or more malformed market snapshots failed OHLCV/date validation in the last 5 minutes."
+
+      - alert: NVDASubmissionFailures
+        expr: increase(nvda_submission_failures_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+          service: nvda-app
+        annotations:
+          summary: "NVDA prediction or evidence submission failures detected"
+          description: "Submission failures occurred in the last 5 minutes."
+
+      - alert: NVDAModelNotReady
+        expr: nvda_model_ready == 0
+        for: 15s
+        labels:
+          severity: critical
+          service: nvda-app
+        annotations:
+          summary: "NVDA serving model not ready"
+          description: "No valid promoted model is currently loaded for serving."

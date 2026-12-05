@@ -39,4 +39,9 @@ This document records key environment, dependency, and design decisions made dur
 - **Autonomous Agent & Idempotence:** Every `OPEN` event verifies `(session_id, event_id, as_of)` parity, archives the initial raw snapshot once, persists the exact prediction/abstention payload to `state.json` before POSTing, and retries transient `503`/`429`/network errors with the identical payload while never creating duplicate predictions for accepted events.
 - **Non-Blocking Retrain & Central Evidence:** Actionable drift triggers asynchronous background retraining (`>= 120` labeled rows required; otherwise records `BLOCKED_INSUFFICIENT_DATA` and auto-resumes once sufficient bars accumulate) so on-time predictions are never delayed. Central v2 evidence (`POST /v1/agent-events`) is queued persistently and flushed after prediction submission through `FINISHED` / `evidence_deadline_utc`.
 
+## 8. Containerization, Persistence & Alertmanager Secret Injection (Phase 5)
+- **Single-Command Compose & Named Volumes:** `compose.yaml` orchestrates `app` (FastAPI + background replay agent), `prometheus`, `alertmanager`, and `grafana` over bridge network `nvda-net` with persistent named volumes (`nvda_evidence`, `nvda_artifacts`, `prometheus_data`, `alertmanager_data`, `grafana_data`). Fresh volumes automatically bootstrap the initial committed model/manifest from `/app/seed_models/` without overwriting retrained models on restarts.
+- **Secret-Free Alertmanager Config:** `monitoring/alertmanager/alertmanager.yml.tmpl` keeps `SLACK_WEBHOOK_URL` out of Git; the Alertmanager container entrypoint renders `/tmp/alertmanager.yml` from environment variables at boot (falling back to a disabled local placeholder when unset in offline CI).
+
+
 

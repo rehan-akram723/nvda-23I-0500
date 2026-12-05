@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
+import shutil
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Response
@@ -12,6 +14,20 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from src.agent.agent import AgentService
 from src.agent.client import MarketAPIClient
 from src.config import Settings
+
+
+def _bootstrap_seed_artifacts(cfg: Settings) -> None:
+    """Seed initial committed model/manifest into fresh container volumes if not already present."""
+    model_dir = Path(cfg.model_dir)
+    seed_models = Path("/app/seed_models")
+    if not (model_dir / "active_model.json").exists() and (seed_models / "active_model.json").exists():
+        shutil.copytree(seed_models, model_dir, dirs_exist_ok=True)
+
+    evidence_dir = Path(cfg.evidence_path)
+    seed_manifest = Path("/app/seed_evidence/model_manifest.json")
+    if not (evidence_dir / "model_manifest.json").exists() and seed_manifest.exists():
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(seed_manifest, evidence_dir / "model_manifest.json")
 
 
 def create_app(
@@ -25,6 +41,7 @@ def create_app(
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         cfg = settings or Settings.from_env()
         cfg.validate_for_mode()
+        _bootstrap_seed_artifacts(cfg)
         api_client = client
         if api_client is None and cfg.data_mode == "replay":
             api_client = MarketAPIClient(base_url=cfg.market_api_url, token=cfg.market_api_token)
