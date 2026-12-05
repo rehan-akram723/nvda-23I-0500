@@ -41,7 +41,8 @@ def create_app(
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         cfg = settings or Settings.from_env()
         cfg.validate_for_mode()
-        _bootstrap_seed_artifacts(cfg)
+        if settings is None:
+            _bootstrap_seed_artifacts(cfg)
         api_client = client
         if api_client is None and cfg.data_mode == "replay":
             api_client = MarketAPIClient(base_url=cfg.market_api_url, token=cfg.market_api_token)

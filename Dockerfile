@@ -12,11 +12,14 @@ COPY pyproject.toml Makefile ./
 COPY src/ ./src/
 COPY tests/ ./tests/
 COPY data/nvda.csv /data/nvda.csv
+COPY data/nvda.csv ./data/nvda.csv
+COPY artifacts/models/ ./artifacts/models/
 COPY artifacts/models/ /app/seed_models/
 COPY evidence/model_manifest.json /app/seed_evidence/model_manifest.json
 
 ENV PYTHONUNBUFFERED=1 \
-    MLFLOW_DISABLE_AGENT_HINT=1
+    MLFLOW_DISABLE_AGENT_HINT=1 \
+    GIT_PYTHON_REFRESH=quiet
 
 EXPOSE 8000
 

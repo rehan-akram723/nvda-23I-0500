@@ -1,0 +1,20 @@
+{
+  "verified_at_utc": "2026-12-05T06:06:06Z",
+  "roll_no": "23I-0500",
+  "alertmanager_endpoint": "http://localhost:9093/api/v2/alerts",
+  "http_post_status": 200,
+  "alert": {
+    "alertname": "NVDADriftDetected",
+    "service": "nvda-app",
+    "severity": "warning",
+    "fingerprint": "ab80511a68b0548e",
+    "receiver": "slack-alerts",
+    "state": "active"
+  },
+  "slack_webhook_redacted": "https://hooks.slack.com/services/T***/B***/***",
+  "alertmanager_metrics": {
+    "alertmanager_notifications_total{integration=\"slack\"}": 1,
+    "alertmanager_notifications_failed_total{integration=\"slack\"}": 0
+  },
+  "alertmanager_logs_error_count": 0
+}
