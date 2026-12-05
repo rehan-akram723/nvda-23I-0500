@@ -1,7 +1,7 @@
 {
   "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
   "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
-  "mlflow_run_id": "93617c7ba96742f7806cf9a9f01af5ae",
+  "mlflow_run_id": "e21ed6cba09d4acbaeebd71b5a14e415",
   "model_family": "rf",
   "model_path": "artifacts/models/nvda-v2-rf/model.joblib",
   "model_sha256": "7c6498172d90b55d41f29c7739181508ec99824d67453a3976277f8b801345fe",
@@ -13,7 +13,7 @@
     "n_estimators": 120,
     "random_state": 42
   },
-  "saved_at_utc": "2026-12-05T05:44:47Z",
+  "saved_at_utc": "2026-12-05T07:35:49Z",
   "trained_through": "2018-02-07",
   "validation_metrics": {
     "balanced_accuracy": 0.4838602770597203,

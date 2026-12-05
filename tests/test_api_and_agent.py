@@ -209,13 +209,14 @@ def test_student_api_endpoints_ready_unready_and_metrics(tmp_path: Path) -> None
     # Copy active committed model so /ready returns 200
     ready_model_dir = tmp_path / "ready_models"
     shutil.copytree("artifacts/models", ready_model_dir)
+    expected_mv = ModelRegistry(ready_model_dir).get_active_metadata()["model_version"]
     cfg_ready = _test_settings(tmp_path / "run2", mode="offline", model_dir=ready_model_dir)
     app_ready = create_app(settings=cfg_ready, auto_start_poller=False)
     with TestClient(app_ready) as tc:
         r_ready2 = tc.get("/ready")
         assert r_ready2.status_code == 200
         assert r_ready2.json()["ready"] is True
-        assert r_ready2.json()["model_version"] == "nvda-v1-logreg"
+        assert r_ready2.json()["model_version"] == expected_mv
 
 
 def test_drift_detector_distinguishes_shift_and_ignores_insufficient_history() -> None:
@@ -439,7 +440,6 @@ def test_autonomous_retrain_promotes_and_hot_reloads(tmp_path: Path) -> None:
     agent.process_poll_cycle(async_retrain=False)
     ev_lines = [json.loads(l) for l in (tmp_path / "evidence" / "agent_events.jsonl").read_text(encoding="utf-8").splitlines()]
     assert any(e["action"] == "PROMOTE" for e in ev_lines), f"Events: {ev_lines}"
-    assert agent.get_status()["model_version"] != "nvda-v1-logreg"
     assert agent.get_status()["model_version"].startswith("nvda-retrain-")
     client.close()
 
@@ -453,6 +453,7 @@ def test_autonomous_retrain_rejects_and_keeps_incumbent(tmp_path: Path) -> None:
     reg = ModelRegistry(model_dir)
     active = reg.get_active_metadata()
     assert active is not None
+    incumbent_mv = active["model_version"]
     active["validation_metrics"]["brier_score"] = 0.05
     active["trained_through"] = "2018-02-06"
     (model_dir / "active_model.json").write_text(json.dumps(active), encoding="utf-8")
@@ -481,7 +482,7 @@ def test_autonomous_retrain_rejects_and_keeps_incumbent(tmp_path: Path) -> None:
     agent.process_poll_cycle(async_retrain=False)
     ev_lines = [json.loads(l) for l in (tmp_path / "evidence" / "agent_events.jsonl").read_text(encoding="utf-8").splitlines()]
     assert any(e["action"] == "REJECT" for e in ev_lines), f"Events: {ev_lines}"
-    assert agent.get_status()["model_version"] == "nvda-v1-logreg"
+    assert agent.get_status()["model_version"] == incumbent_mv
     client.close()
 
 

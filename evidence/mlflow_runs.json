@@ -1,11 +1,48 @@
 {
   "experiment_id": "1",
   "experiment_name": "nvda-direction",
-  "run_count": 2,
+  "run_count": 3,
   "runs": [
     {
-      "artifact_uri": "file:///C:/Users/rehan/Desktop/Projects/MLOPs_project/mlruns/1/1d1688e9e06942db94dd83baca077978/artifacts",
-      "end_time_ms": 1796449486921,
+      "artifact_uri": "file:///C:/Users/rehan/Desktop/Projects/MLOPs_project/mlruns/1/c2d6d1b5f5ba4d75b850720840a1e34d/artifacts",
+      "end_time_ms": 1796456148681,
+      "metrics": {
+        "val_balanced_accuracy": 0.5148148148148148,
+        "val_baseline_brier": 0.2528520804755373,
+        "val_brier_score": 0.24625304877906767,
+        "val_brier_skill": 0.026098387974735626,
+        "val_instructor_skill_points": 0.05219677594947125,
+        "val_raw_accuracy": 0.5555555555555556
+      },
+      "params": {
+        "C": "0.1",
+        "max_iter": "1000",
+        "model_family": "logreg",
+        "n_total_supervised": "1212",
+        "n_train": "969",
+        "n_val": "243",
+        "random_state": "42",
+        "trained_through": "2017-12-29",
+        "val_end_date": "2017-12-28",
+        "val_start_date": "2017-01-12"
+      },
+      "run_id": "c2d6d1b5f5ba4d75b850720840a1e34d",
+      "run_name": "nvda-v1-logreg",
+      "start_time_ms": 1796456148570,
+      "status": "FINISHED",
+      "tags": {
+        "data_sha256": "f24338a5e18b1f0b5f66a13da6126a5b3c45c274d30a5ccac982a31db3f8af01",
+        "dvc_md5": "38256f53edbbc97dfe02fcecea934573",
+        "model_family": "logreg",
+        "model_version": "nvda-v1-logreg",
+        "promoted": "true",
+        "trained_through": "2017-12-29",
+        "trigger": "initial_v1_snapshot"
+      }
+    },
+    {
+      "artifact_uri": "file:///C:/Users/rehan/Desktop/Projects/MLOPs_project/mlruns/1/ca283c51ead24de081cc4ad9831522cc/artifacts",
+      "end_time_ms": 1796456148821,
       "metrics": {
         "val_balanced_accuracy": 0.5210777490554782,
         "val_baseline_brier": 0.24989471326164878,
@@ -26,23 +63,23 @@
         "val_end_date": "2018-02-06",
         "val_start_date": "2017-02-13"
       },
-      "run_id": "1d1688e9e06942db94dd83baca077978",
-      "run_name": "nvda-v1-logreg",
-      "start_time_ms": 1796449486803,
+      "run_id": "ca283c51ead24de081cc4ad9831522cc",
+      "run_name": "nvda-v2-logreg",
+      "start_time_ms": 1796456148750,
       "status": "FINISHED",
       "tags": {
         "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
         "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
         "model_family": "logreg",
-        "model_version": "nvda-v1-logreg",
+        "model_version": "nvda-v2-logreg",
         "promoted": "true",
         "trained_through": "2018-02-07",
-        "trigger": "initial_training"
+        "trigger": "retrain_v2_snapshot"
       }
     },
     {
-      "artifact_uri": "file:///C:/Users/rehan/Desktop/Projects/MLOPs_project/mlruns/1/93617c7ba96742f7806cf9a9f01af5ae/artifacts",
-      "end_time_ms": 1796449487522,
+      "artifact_uri": "file:///C:/Users/rehan/Desktop/Projects/MLOPs_project/mlruns/1/e21ed6cba09d4acbaeebd71b5a14e415/artifacts",
+      "end_time_ms": 1796456149453,
       "metrics": {
         "val_balanced_accuracy": 0.4838602770597203,
         "val_baseline_brier": 0.24989471326164878,
@@ -64,9 +101,9 @@
         "val_end_date": "2018-02-06",
         "val_start_date": "2017-02-13"
       },
-      "run_id": "93617c7ba96742f7806cf9a9f01af5ae",
+      "run_id": "e21ed6cba09d4acbaeebd71b5a14e415",
       "run_name": "nvda-v2-rf",
-      "start_time_ms": 1796449487408,
+      "start_time_ms": 1796456149321,
       "status": "FINISHED",
       "tags": {
         "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
@@ -76,7 +113,7 @@
         "promoted": "false",
         "reject_reason": "candidate_brier=0.249529 worse than incumbent_brier=0.245686",
         "trained_through": "2018-02-07",
-        "trigger": "initial_training"
+        "trigger": "challenger_v2_snapshot"
       }
     }
   ]
