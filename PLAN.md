@@ -35,3 +35,10 @@
 3. **Host Tooling (`make`):** `make` is not installed natively on Windows PowerShell; provide both a `Makefile` (for Linux/CI/containers) and documented single-command PowerShell equivalents.
 4. **Default Python Version (`3.14` vs `3.11`):** `py` defaults to Python `3.14.4`, which risks wheel/compatibility issues with `mlflow`/`dvc`. Always use `.venv` built on Python `3.11.9`.
 5. **Repository Naming:** Local remote is currently `MLOPs_project.git`; assessment requires `nvda-<ROLL_NO>` at submission time.
+
+## Plan Evolution & Audit Log
+- **Preflight -> Phase 1:** Initialized DVC with repo-local `./dvc_store` and versioned snapshots `v1` (1,233 rows) and `v2` (1,259 rows) with recorded SHA-256 and MD5 hashes in `evidence/data_versions.json`. Added `pyproject.toml` (`pythonpath = ["."]`) so `pytest` resolves `src` reliably.
+- **Phase 2:** Switched MLflow backend from deprecated file store to `sqlite:///artifacts/mlflow.db` (MLflow 3.18), fixed incumbent out-of-sample comparison leakage in `train.py`, and exported lineage to `evidence/mlflow_runs.json`.
+- **Phases 3–4:** Built FastAPI service, autonomous replay agent, statistical/bias drift detector, non-blocking retrain + quality gate, and v2 `/v1/agent-events` delivery; added explicit promote, reject-fallback, and restart-persistence tests plus `evidence/dev_simulation/`.
+- **Phases 5–7 & Audit Fixes:** Fixed CI `build-and-publish` failure by restoring `data/nvda.csv` directly from DVC `dvc_store/` inside `Dockerfile`, installed `make` in the container, made `make train` replay-aware (`state.json["history_bars"]` in `replay` mode), and fixed Alertmanager Slack template newlines. Verified Alertmanager-to-Slack delivery (`alertmanager_notifications_total{integration="slack"}=1`, 0 failures) and 33/33 passing tests on host and inside container.
+
