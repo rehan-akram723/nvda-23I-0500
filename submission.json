@@ -1,0 +1,13 @@
+{
+  "roll_no": "23I-0500",
+  "repo_url": "https://github.com/rehan-akram723/nvda-23I-0500",
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "make test",
+  "train_command": "make train",
+  "evidence_path": "evidence",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "challenge_path": "challenge.md"
+}
