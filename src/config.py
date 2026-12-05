@@ -58,7 +58,7 @@ class Settings:
             evidence_path=os.getenv("EVIDENCE_PATH", "evidence").strip(),
             slack_webhook_url=os.getenv("SLACK_WEBHOOK_URL", "").strip(),
             model_dir=os.getenv("MODEL_DIR", "artifacts/models").strip(),
-            mlflow_tracking_uri=os.getenv("MLFLOW_TRACKING_URI", "file:./mlruns").strip(),
+            mlflow_tracking_uri=os.getenv("MLFLOW_TRACKING_URI", "sqlite:///artifacts/mlflow.db").strip(),
         )
 
     def validate_for_mode(self) -> None:
