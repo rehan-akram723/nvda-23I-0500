@@ -390,3 +390,139 @@ def test_drift_triggers_blocked_then_resumed_retrain_and_reject_fallback(tmp_pat
     _, active_meta = reg.load_active_bundle()
     assert active_meta["model_version"]
     client.close()
+
+
+def _make_learnable_drift_bars() -> list[dict]:
+    """Load real NVDA bars and apply a clean 3x volume regime shift on the recent 20 bars."""
+    from src.data.ingestion import load_csv_to_bars
+
+    bars = [dict(b) for b in load_csv_to_bars("data/nvda.csv")]
+    for b in bars[-20:]:
+        b["volume"] = int(b["volume"]) * 3
+    return bars
+
+
+def test_autonomous_retrain_promotes_and_hot_reloads(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    cfg = _test_settings(tmp_path, mode="replay", model_dir=model_dir)
+
+    # Mark incumbent's out-of-sample validation Brier slightly high so improved retrain promotes
+    reg = ModelRegistry(model_dir)
+    active = reg.get_active_metadata()
+    assert active is not None
+    active["validation_metrics"]["brier_score"] = 0.264
+    active["trained_through"] = "2024-08-01"
+    (model_dir / "active_model.json").write_text(json.dumps(active), encoding="utf-8")
+
+    server = MockInstructorServer()
+    client = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent = AgentService(settings=cfg, client=client)
+    agent.load_active_model()
+
+    full_bars = _make_learnable_drift_bars()
+    server.session.update(
+        {
+            "phase": "OPEN",
+            "as_of": full_bars[-2]["date"],
+            "next_session": full_bars[-1]["date"],
+            "event_id": "evt-promote-1",
+            "deadline_utc": "2099-01-01T00:00:00Z",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-promote-1",
+        "as_of": full_bars[-2]["date"],
+        "bars": full_bars[:-1],
+    }
+    agent.process_poll_cycle(async_retrain=False)
+    ev_lines = [json.loads(l) for l in (tmp_path / "evidence" / "agent_events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(e["action"] == "PROMOTE" for e in ev_lines), f"Events: {ev_lines}"
+    assert agent.get_status()["model_version"] != "nvda-v1-logreg"
+    assert agent.get_status()["model_version"].startswith("nvda-retrain-")
+    client.close()
+
+
+def test_autonomous_retrain_rejects_and_keeps_incumbent(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    cfg = _test_settings(tmp_path, mode="replay", model_dir=model_dir)
+
+    # Set strong incumbent validation Brier=0.05 so candidate fails incumbent gate
+    reg = ModelRegistry(model_dir)
+    active = reg.get_active_metadata()
+    assert active is not None
+    active["validation_metrics"]["brier_score"] = 0.05
+    active["trained_through"] = "2099-01-01"
+    (model_dir / "active_model.json").write_text(json.dumps(active), encoding="utf-8")
+
+    server = MockInstructorServer()
+    client = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent = AgentService(settings=cfg, client=client)
+    agent.load_active_model()
+
+    full_bars = _make_learnable_drift_bars()
+    server.session.update(
+        {
+            "phase": "OPEN",
+            "as_of": full_bars[-2]["date"],
+            "next_session": full_bars[-1]["date"],
+            "event_id": "evt-reject-1",
+            "deadline_utc": "2099-01-01T00:00:00Z",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-reject-1",
+        "as_of": full_bars[-2]["date"],
+        "bars": full_bars[:-1],
+    }
+    agent.process_poll_cycle(async_retrain=False)
+    ev_lines = [json.loads(l) for l in (tmp_path / "evidence" / "agent_events.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert any(e["action"] == "REJECT" for e in ev_lines), f"Events: {ev_lines}"
+    assert agent.get_status()["model_version"] == "nvda-v1-logreg"
+    client.close()
+
+
+def test_restart_persistence_preserves_receipt_and_prevents_duplicate(tmp_path: Path) -> None:
+    model_dir = tmp_path / "models"
+    shutil.copytree("artifacts/models", model_dir)
+    cfg = _test_settings(tmp_path, mode="replay", model_dir=model_dir)
+    bars = _make_bars(80, seed=71)
+
+    server = MockInstructorServer()
+    client1 = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent1 = AgentService(settings=cfg, client=client1)
+    agent1.load_active_model()
+    server.session.update(
+        {
+            "phase": "OPEN",
+            "as_of": bars[75]["date"],
+            "next_session": bars[76]["date"],
+            "event_id": "evt-restart-1",
+            "deadline_utc": "2099-01-01T00:00:00Z",
+        }
+    )
+    server.bars_payload = {
+        "session_id": "mock-sess-01",
+        "event_id": "evt-restart-1",
+        "as_of": bars[75]["date"],
+        "bars": bars[:76],
+    }
+    res1 = agent1.process_poll_cycle(async_retrain=False)
+    assert res1["accepted"] is True
+    receipt_id = agent1.get_status()["last_receipt_id"]
+    assert receipt_id is not None
+    client1.close()
+
+    # Simulate container restart with new AgentService loading persisted state.json
+    client2 = MarketAPIClient("https://mock.local", "secret-token", transport=httpx.MockTransport(server.handler))
+    agent2 = AgentService(settings=cfg, client=client2)
+    agent2.load_active_model()
+    assert agent2.get_status()["last_receipt_id"] == receipt_id
+    assert agent2.get_latest_prediction()["event_id"] == "evt-restart-1"
+    res2 = agent2.process_poll_cycle(async_retrain=False)
+    assert res2["skipped"] == "already_accepted"
+    assert server.prediction_posts == 1
+    client2.close()
