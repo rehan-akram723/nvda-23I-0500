@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvda-app-config
+  labels:
+    app: nvda-app
+data:
+  ROLL_NO: "23I-0500"
+  DATA_MODE: "offline"
+  DATASET_PATH: "/data/nvda.csv"
+  POLL_SECONDS: "5"
+  BARS_LIMIT: "750"
+  EVIDENCE_PATH: "/evidence"
+  MODEL_DIR: "/artifacts/models"
+  MLFLOW_TRACKING_URI: "sqlite:////artifacts/mlflow.db"

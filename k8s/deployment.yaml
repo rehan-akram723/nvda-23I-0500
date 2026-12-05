@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-app
+  labels:
+    app: nvda-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nvda-app
+  template:
+    metadata:
+      labels:
+        app: nvda-app
+    spec:
+      containers:
+        - name: nvda-app
+          # For remote clusters, set ghcr.io/rehan-akram723/nvda-23i-0500:1.0.0
+          image: mlops_project-app:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: nvda-app-config
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 8
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: evidence
+              mountPath: /evidence
+            - name: artifacts
+              mountPath: /artifacts
+      volumes:
+        - name: evidence
+          emptyDir: {}
+        - name: artifacts
+          emptyDir: {}

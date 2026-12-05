@@ -50,6 +50,16 @@ Self-operating ML prediction, drift-monitoring, and operational evidence service
 - **Alertmanager:** `http://localhost:9093`
 - **Grafana:** `http://localhost:3000` (default `admin` / `admin` unless `GRAFANA_ADMIN_PASSWORD` is set)
 
+## Kubernetes Deployment & Scaling (Bonus)
+Manifests in `k8s/` (`configmap.yaml`, `deployment.yaml`, `service.yaml`, `hpa.yaml`) configure `/health` liveness and `/ready` readiness probes, `NodePort` `30080`, and CPU-based `HorizontalPodAutoscaler` (`1–4` replicas):
+```bash
+kubectl apply -f k8s/
+kubectl rollout status deployment/nvda-app
+kubectl scale deployment/nvda-app --replicas=3
+kubectl get pods,svc,hpa
+curl -fsS http://localhost:30080/health && curl -fsS http://localhost:30080/ready
+```
+
 ## Commercial Limitations
 - This is a simulated equity research intelligence service, not investment advice or trade execution; no real money or returns are guaranteed.
 - Next-day equity direction exhibits high irreducible noise (near coin-flip entropy), and sudden market regime shifts or delayed/malformed upstream bars can degrade calibration or require abstention (`INVALID_DATA`, `INSUFFICIENT_DATA`, `MODEL_UNAVAILABLE`).

@@ -43,5 +43,9 @@ This document records key environment, dependency, and design decisions made dur
 - **Single-Command Compose & Named Volumes:** `compose.yaml` orchestrates `app` (FastAPI + background replay agent), `prometheus`, `alertmanager`, and `grafana` over bridge network `nvda-net` with persistent named volumes (`nvda_evidence`, `nvda_artifacts`, `prometheus_data`, `alertmanager_data`, `grafana_data`). Fresh volumes automatically bootstrap the initial committed model/manifest from `/app/seed_models/` without overwriting retrained models on restarts.
 - **Secret-Free Alertmanager Config:** `monitoring/alertmanager/alertmanager.yml.tmpl` keeps `SLACK_WEBHOOK_URL` out of Git; the Alertmanager container entrypoint renders `/tmp/alertmanager.yml` from environment variables at boot (falling back to a disabled local placeholder when unset in offline CI).
 
+## 9. Kubernetes Bonus Deployment & Scaling Policy
+- **Probes & Service:** `k8s/deployment.yaml` defines HTTP `livenessProbe` (`GET /health`) and `readinessProbe` (`GET /ready`) against port `8000`, backed by `k8s/service.yaml` (`NodePort 30080`) and `k8s/hpa.yaml` (`autoscaling/v2`, `1–4` replicas on 70% CPU).
+- **Scaling Boundary:** Horizontal scaling (`replicas > 1` / HPA) is intended for stateless/offline serving and health checks; in `DATA_MODE=replay`, a single active poller replica (or shared lock) avoids redundant polling against the instructor API.
+
 
 

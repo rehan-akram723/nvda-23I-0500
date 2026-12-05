@@ -1,4 +1,4 @@
-.PHONY: test train up down ps logs
+.PHONY: test train up down ps logs k8s-up k8s-scale k8s-down
 
 test:
 	pytest -v
@@ -17,3 +17,12 @@ ps:
 
 logs:
 	docker compose logs --tail=100
+
+k8s-up:
+	kubectl apply -f k8s/
+
+k8s-scale:
+	kubectl scale deployment/nvda-app --replicas=3
+
+k8s-down:
+	kubectl delete -f k8s/
