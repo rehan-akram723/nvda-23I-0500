@@ -47,5 +47,19 @@ This document records key environment, dependency, and design decisions made dur
 - **Probes & Service:** `k8s/deployment.yaml` defines HTTP `livenessProbe` (`GET /health`) and `readinessProbe` (`GET /ready`) against port `8000`, backed by `k8s/service.yaml` (`NodePort 30080`) and `k8s/hpa.yaml` (`autoscaling/v2`, `1–4` replicas on 70% CPU).
 - **Scaling Boundary:** Horizontal scaling (`replicas > 1` / HPA) is intended for stateless/offline serving and health checks; in `DATA_MODE=replay`, a single active poller replica (or shared lock) avoids redundant polling against the instructor API.
 
+## 10. Explicit Design Justifications Summary
+| Dimension | Chosen Design & Justification |
+|---|---|
+| **Model family** | Regularized `LogisticRegression` (`C=0.1` + `StandardScaler`) primary, shallow `RandomForestClassifier` (`max_depth=4`, `min_samples_leaf=20`) challenger — CPU-friendly, low-variance on noisy 1,259-row daily bars, calibrated probabilities in `[0, 1]`. |
+| **Features** | 15 strictly causal backward-looking features (`MIN_LOOKBACK = 20`) using only `<= t` data; zero future shifts or global scaling. |
+| **Architecture & service boundaries** | FastAPI service (`src/api/app.py`, port 8000) separated from autonomous `AgentService` (`src/agent/`), ML lifecycle (`src/ml/`), validation (`src/data/`), and monitoring (`src/monitoring/`); Compose isolates `app`, `prometheus`, `alertmanager`, `grafana`. |
+| **Data validation rules** | Strict ISO `YYYY-MM-DD`, positive finite OHLC (`low <= open,close <= high`), nonnegative integer `volume` (zero allowed, fractional rejected), duplicate-date and chronological checks; invalid snapshots trigger `INVALID_DATA` abstention without altering statistical drift. |
+| **Experiment design** | Chronological 80/20 split (no shuffling) evaluated by Brier score, raw accuracy, balanced accuracy, and skill vs the 60-session causal baseline, tracked in MLflow (`sqlite:///artifacts/mlflow.db`). |
+| **Drift statistic** | 2-sample KS test (`stat >= 0.35`, `p < 0.01`) on `ret_1d`, `hl_range`, `log1p(volume)`, plus volatility ratio `(0.4, 2.0)` and volume ratio `(0.4, 2.2)` on clean bars (`20` recent vs `40–250` reference), and matured bias (`|mean(p)-mean(y)| >= 0.20`) / Brier (`>= 0.30`) after `>= 10` settled outcomes. |
+| **Retraining policy** | Actionable drift automatically triggers background retraining if `>= 120` labeled rows exist; otherwise records `BLOCKED_INSUFFICIENT_DATA` and auto-resumes once sufficient clean rows arrive. |
+| **Promotion criteria** | Frozen gate: `val_brier <= 0.265`, `val_brier <= baseline_brier + 0.015`, and `val_brier <= incumbent_val_brier` (out-of-sample); passing candidate auto-promotes and hot-reloads; failing candidate is rejected with incumbent preserved and `rollback()` intact. |
+| **Failure handling** | Persist exact payload before POST; retry `503`/`429`/transport with identical payload; stop on `401`/`403`/`409`/`422`; discard mismatched `session_id`/`event_id`/`as_of`; abstain explicitly on unsafe/missing data or missing model. |
+| **Offline vs replay** | Config-only `DATA_MODE` switch: `offline` reads local CSV and never calls central API; `replay` validates required credentials at boot and auto-starts authenticated polling + v2 `/v1/agent-events` delivery. |
+
 
 

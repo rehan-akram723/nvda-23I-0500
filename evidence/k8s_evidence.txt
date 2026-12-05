@@ -1,0 +1,76 @@
+﻿=== KUBECTL GET NODES ===
+NAME             STATUS   ROLES           AGE     VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE         KERNEL-VERSION                             CONTAINER-RUNTIME
+docker-desktop   Ready    control-plane   9m12s   v1.36.1   192.168.65.3   <none>        Docker Desktop   6.6.87.2-microsoft-standard-WSL2 (amd64)   docker://29.7.2
+=== KUBECTL GET DEPLOY,PODS,SVC,HPA (SCALED TO 3 REPLICAS) ===
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                     SELECTOR
+deployment.apps/nvda-app   3/3     3            3           28s   nvda-app     mlops_project-app:latest   app=nvda-app
+
+NAME                            READY   STATUS    RESTARTS   AGE   IP         NODE             NOMINATED NODE   READINESS GATES
+pod/nvda-app-5cb5c97bd8-mmxg8   1/1     Running   0          13s   10.1.0.7   docker-desktop   <none>           <none>
+pod/nvda-app-5cb5c97bd8-rj9t4   1/1     Running   0          13s   10.1.0.8   docker-desktop   <none>           <none>
+pod/nvda-app-5cb5c97bd8-s55mj   1/1     Running   0          28s   10.1.0.6   docker-desktop   <none>           <none>
+
+NAME                 TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/kubernetes   ClusterIP   10.96.0.1      <none>        443/TCP          9m12s   <none>
+service/nvda-app     NodePort    10.98.30.118   <none>        8000:30080/TCP   28s     app=nvda-app
+
+NAME                                               REFERENCE             TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/nvda-app-hpa   Deployment/nvda-app   cpu: <unknown>/70%   1         4         0          28s
+=== NODEPORT PROBE CHECKS ===
+GET http://localhost:30080/health -> {"status":"ok","roll_no":"23I-0500"}
+GET http://localhost:30080/ready -> {"ready":true,"model_version":"nvda-v1-logreg"}
+=== KUBECTL DESCRIBE DEPLOYMENT ===
+Name:                   nvda-app
+Namespace:              default
+CreationTimestamp:      Sat, 05 Dec 2026 11:58:25 +0500
+Labels:                 app=nvda-app
+Annotations:            deployment.kubernetes.io/revision: 1
+Selector:               app=nvda-app
+Replicas:               3 desired | 3 updated | 3 total | 3 available | 0 unavailable
+StrategyType:           RollingUpdate
+MinReadySeconds:        0
+RollingUpdateStrategy:  25% max unavailable, 25% max surge
+Pod Template:
+  Labels:  app=nvda-app
+  Containers:
+   nvda-app:
+    Image:      mlops_project-app:latest
+    Port:       8000/TCP (http)
+    Host Port:  0/TCP (http)
+    Limits:
+      cpu:     500m
+      memory:  512Mi
+    Requests:
+      cpu:      100m
+      memory:   256Mi
+    Liveness:   http-get http://:8000/health delay=10s timeout=3s period=10s #success=1 #failure=3
+    Readiness:  http-get http://:8000/ready delay=8s timeout=3s period=5s #success=1 #failure=3
+    Environment Variables from:
+      nvda-app-config  ConfigMap  Optional: false
+    Environment:       <none>
+    Mounts:
+      /artifacts from artifacts (rw)
+      /evidence from evidence (rw)
+  Volumes:
+   evidence:
+    Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:     
+    SizeLimit:  <unset>
+   artifacts:
+    Type:          EmptyDir (a temporary directory that shares a pod's lifetime)
+    Medium:        
+    SizeLimit:     <unset>
+  Node-Selectors:  <none>
+  Tolerations:     <none>
+Conditions:
+  Type           Status  Reason
+  ----           ------  ------
+  Progressing    True    NewReplicaSetAvailable
+  Available      True    MinimumReplicasAvailable
+OldReplicaSets:  <none>
+NewReplicaSet:   nvda-app-5cb5c97bd8 (3/3 replicas created)
+Events:
+  Type    Reason             Age   From                   Message
+  ----    ------             ----  ----                   -------
+  Normal  ScalingReplicaSet  28s   deployment-controller  Scaled up replica set nvda-app-5cb5c97bd8 from 0 to 1
+  Normal  ScalingReplicaSet  13s   deployment-controller  Scaled up replica set nvda-app-5cb5c97bd8 from 1 to 3

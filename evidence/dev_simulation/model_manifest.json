@@ -1,30 +1,30 @@
 {
-  "data_sha256": "975e14a9bbe6ccef2d7299f46854e6c28b218531f70316e5420368d5560ccf75",
+  "data_sha256": "cafcbe016245c6c75556b0cf709deca843532693a8b089b843eebfddde916622",
   "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
-  "mlflow_run_id": "bda1332bf67944cfb674be2edfd344ca",
+  "mlflow_run_id": "b7889a14788a45a1b4b4a328a0d9c571",
   "model_family": "logreg",
-  "model_path": "C:/Users/rehan/AppData/Local/Temp/tmps9ffr9f9/models/nvda-retrain-2018-02-06-2/model.joblib",
-  "model_sha256": "205de0d9fb9da04d2ac873c86277e52513d2b2803d97c61ee2e038abeb819784",
-  "model_version": "nvda-retrain-2018-02-06-2",
+  "model_path": "C:/Users/rehan/AppData/Local/Temp/tmpxar5uvg8/models/nvda-retrain-2017-11-20-1/model.joblib",
+  "model_sha256": "f1ad395bc8b6f281a7622a3adb3a349b7da6222fe2abfb578a8e4a6f7d6bebc4",
+  "model_version": "nvda-retrain-2017-11-20-1",
   "params": {
     "C": 0.1,
     "max_iter": 1000,
     "model_family": "logreg",
     "random_state": 42
   },
-  "previous_model_version": "nvda-retrain-2017-11-20-1",
-  "promoted_at_utc": "2026-12-05T06:17:19Z",
-  "saved_at_utc": "2026-12-05T06:17:19Z",
-  "trained_through": "2018-02-06",
-  "trigger": "drift:sim-evt-03-drift_check-0007",
+  "previous_model_version": "nvda-sim-v1",
+  "promoted_at_utc": "2026-12-05T06:58:51Z",
+  "saved_at_utc": "2026-12-05T06:58:51Z",
+  "trained_through": "2017-11-20",
+  "trigger": "drift:sim-evt-01-drift_check-0001",
   "validation_metrics": {
-    "balanced_accuracy": 0.5182539682539682,
-    "baseline_brier_score": 0.25052979390681007,
-    "brier_score": 0.2455108847665885,
-    "brier_skill": 0.02003318272831245,
+    "balanced_accuracy": 0.5253348864298194,
+    "baseline_brier_score": 0.2516877637130802,
+    "brier_score": 0.2455707518393863,
+    "brier_skill": 0.024303970059773028,
     "coverage": 1.0,
-    "instructor_skill_points": 0.0400663654566249,
-    "n_samples": 248,
-    "raw_accuracy": 0.5564516129032258
+    "instructor_skill_points": 0.048607940119546056,
+    "n_samples": 237,
+    "raw_accuracy": 0.5780590717299579
   }
 }

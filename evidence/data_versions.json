@@ -22,7 +22,7 @@
       "date_min": "2013-02-08",
       "date_max": "2018-02-07",
       "file_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
-      "data_sha256": "6037638e0fd9636d2809a520d76f0d87f249b85ff44acbd8",
+      "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
       "dvc_md5": "42b763422347afac23e5491c4f9b03a7",
       "dvc_remote": "localstore"
     }

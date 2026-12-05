@@ -1,15 +1,15 @@
 {
   "session_id": "sim-replay-01",
-  "accepted_predictions": 3,
-  "accepted_central_evidence": 11,
+  "accepted_predictions": 4,
+  "accepted_central_evidence": 16,
   "pending_evidence": 0,
   "final_status": {
     "roll_no": "23I-0500",
-    "last_event_id": "sim-evt-03",
+    "last_event_id": "sim-evt-04",
     "state": "FINISHED",
     "last_action": "SUBMIT",
-    "model_version": "nvda-retrain-2018-02-06-2",
+    "model_version": "nvda-retrain-2017-11-20-1",
     "drift_detected": true,
-    "last_receipt_id": "sim-rcpt-003"
+    "last_receipt_id": "sim-rcpt-004"
   }
 }

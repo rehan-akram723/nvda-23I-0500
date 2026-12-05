@@ -152,11 +152,23 @@ def run_simulation(output_dir: str | Path) -> dict:
         agent.process_poll_cycle(async_retrain=False)
 
         # 4. Drift shift -> DRIFT_CHECK DETECTED -> RETRAIN -> PROMOTE
-        state_srv["session"].update({"as_of": all_bars[-2]["date"], "next_session": all_bars[-1]["date"], "event_id": "sim-evt-03"})
-        state_srv["bars"] = {"session_id": "sim-replay-01", "event_id": "sim-evt-03", "as_of": all_bars[-2]["date"], "bars": all_bars[:-1]}
+        state_srv["session"].update({"as_of": all_bars[-3]["date"], "next_session": all_bars[-2]["date"], "event_id": "sim-evt-03"})
+        state_srv["bars"] = {"session_id": "sim-replay-01", "event_id": "sim-evt-03", "as_of": all_bars[-3]["date"], "bars": all_bars[:-2]}
         agent.process_poll_cycle(async_retrain=False)
 
-        # 5. FINISHED settlement + evidence flush
+        # 5. Strong incumbent gate simulation -> REJECT fallback on subsequent drift event
+        cur_active = reg.get_active_metadata()
+        assert cur_active is not None
+        cur_active["validation_metrics"]["brier_score"] = 0.05
+        cur_active["trained_through"] = "2099-01-01"
+        (model_dir / "active_model.json").write_text(json.dumps(cur_active), encoding="utf-8")
+        agent.load_active_model()
+
+        state_srv["session"].update({"as_of": all_bars[-2]["date"], "next_session": all_bars[-1]["date"], "event_id": "sim-evt-04"})
+        state_srv["bars"] = {"session_id": "sim-replay-01", "event_id": "sim-evt-04", "as_of": all_bars[-2]["date"], "bars": all_bars[:-1]}
+        agent.process_poll_cycle(async_retrain=False)
+
+        # 6. FINISHED settlement + evidence flush
         state_srv["session"].update({"phase": "FINISHED", "event_id": None, "next_session": None, "deadline_utc": None, "as_of": all_bars[-1]["date"]})
         state_srv["bars"] = {"session_id": "sim-replay-01", "event_id": None, "as_of": all_bars[-1]["date"], "bars": all_bars}
         fin = agent.process_poll_cycle(async_retrain=False)
