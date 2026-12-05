@@ -256,7 +256,16 @@ def main() -> None:
     evidence_dir = args.evidence_dir or settings.evidence_path
     tracking_uri = args.tracking_uri or settings.mlflow_tracking_uri
 
-    bars = load_csv_to_bars(dataset_path)
+    bars: list[dict[str, Any]] | None = None
+    state_file = Path(evidence_dir) / "state.json"
+    if settings.data_mode == "replay" and state_file.exists():
+        state_data = json.loads(state_file.read_text(encoding="utf-8"))
+        hist = state_data.get("history_bars")
+        if isinstance(hist, list) and hist:
+            bars = hist
+
+    if bars is None:
+        bars = load_csv_to_bars(dataset_path)
     dvc_md5 = _read_dvc_md5()
 
     runs = [
